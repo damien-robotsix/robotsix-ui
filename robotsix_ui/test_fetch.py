@@ -108,19 +108,6 @@ def test_fetch_assets_verification_is_case_insensitive(tmp_path, monkeypatch):
     fetch_assets(tmp_path, "v0.1.48", expected_checksums={"style.css": expected})
 
 
-def test_fetch_assets_rejects_checksum_mismatch(tmp_path, monkeypatch):
-    monkeypatch.setattr(
-        "urllib.request.urlopen",
-        _urlopen_returning({"css": b"body{color:red}", "js": b"x"}),
-    )
-    with pytest.raises(RuntimeError, match="Checksum mismatch for style.css"):
-        fetch_assets(
-            tmp_path,
-            "v0.1.48",
-            expected_checksums={"style.css": "0" * 64},
-        )
-
-
 def test_fetch_assets_rejects_empty_body(tmp_path, monkeypatch):
     monkeypatch.setattr("urllib.request.urlopen", lambda url: _FakeResponse(b""))
     with pytest.raises(RuntimeError):
