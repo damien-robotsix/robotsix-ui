@@ -1,6 +1,6 @@
 {
   "name": "@robotsix/ui",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "Shared UI component library for RobotSix deployed UIs",
   "license": "MIT",
   "engines": {
