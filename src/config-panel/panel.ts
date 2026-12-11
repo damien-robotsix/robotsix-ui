@@ -49,24 +49,30 @@ export interface ConfigPanelHandle {
   destroy(): void;
 }
 
+/**
+ * Per-mount id suffix so the ARIA ids linking each tab to its panel never
+ * collide when more than one panel is mounted on a page.
+ */
+let panelInstanceCounter = 0;
+
 const PANEL_HTML = `
 <div class="rsu-config-panel">
   <div class="rsu-config-panel-header">
     <h2 class="rsu-config-panel-title"></h2>
-    <div class="rsu-config-panel-tabs" role="tablist">
-      <button type="button" class="rsu-config-tab" data-tab="fields" role="tab">Settings</button>
-      <button type="button" class="rsu-config-tab" data-tab="history" role="tab">History</button>
+    <div class="rsu-config-panel-tabs" role="tablist" aria-label="Settings sections">
+      <button type="button" class="rsu-config-tab" data-tab="fields" role="tab" aria-selected="true" tabindex="0">Settings</button>
+      <button type="button" class="rsu-config-tab" data-tab="history" role="tab" aria-selected="false" tabindex="-1">History</button>
     </div>
   </div>
   <div class="rsu-config-banner" hidden></div>
-  <div class="rsu-config-tabpanel" data-tab="fields">
+  <div class="rsu-config-tabpanel" data-tab="fields" role="tabpanel">
     <div class="rsu-config-form"></div>
     <div class="rsu-config-actions">
       <button type="button" class="rsu-btn rsu-config-save" disabled>Save</button>
       <span class="rsu-config-version"></span>
     </div>
   </div>
-  <div class="rsu-config-tabpanel" data-tab="history" hidden>
+  <div class="rsu-config-tabpanel" data-tab="history" role="tabpanel" hidden>
     <table class="rsu-config-history">
       <thead><tr><th>Version</th><th>When</th><th>Changed keys</th><th></th></tr></thead>
       <tbody></tbody>
@@ -251,7 +257,14 @@ class ConfigPanelController {
   /** Switch the visible tab, loading history the first time it is shown. */
   selectTab(name: string): void {
     this.root.querySelectorAll(".rsu-config-tab").forEach((el) => {
-      el.classList.toggle("rsu-config-tab--active", (el as HTMLElement).dataset.tab === name);
+      const tab = el as HTMLElement;
+      const active = tab.dataset.tab === name;
+      tab.classList.toggle("rsu-config-tab--active", active);
+      // WAI-ARIA tabs pattern: only the active tab reports itself selected and
+      // stays in the tab order; the others are unselected and skipped by
+      // sequential Tab (roving tabindex).
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
     });
     this.root.querySelectorAll(".rsu-config-tabpanel").forEach((el) => {
       (el as HTMLElement).hidden = (el as HTMLElement).dataset.tab !== name;
@@ -308,6 +321,21 @@ export function mountConfigPanel(
     loaded: {},
   });
 
+  // Link each tab to its tabpanel with unique ids so screen readers can
+  // resolve the tab→panel relationship (WAI-ARIA tabs pattern).
+  const uid = ++panelInstanceCounter;
+  root.querySelectorAll(".rsu-config-tab").forEach((tabEl) => {
+    const tab = tabEl as HTMLElement;
+    const name = tab.dataset.tab || "fields";
+    tab.id = `rsu-tab-${uid}-${name}`;
+    tab.setAttribute("aria-controls", `rsu-tabpanel-${uid}-${name}`);
+  });
+  root.querySelectorAll(".rsu-config-tabpanel").forEach((panelEl) => {
+    const p = panelEl as HTMLElement;
+    p.id = `rsu-tabpanel-${uid}-${p.dataset.tab}`;
+    p.setAttribute("aria-labelledby", `rsu-tab-${uid}-${p.dataset.tab}`);
+  });
+
   root.querySelectorAll(".rsu-config-tab").forEach((el) => {
     el.addEventListener("click", () =>
       panel.selectTab((el as HTMLElement).dataset.tab || "fields"),
@@ -318,6 +346,37 @@ export function mountConfigPanel(
     const target = (event.target as HTMLElement).closest(".rsu-config-rollback");
     if (!target) return;
     void panel.rollback(Number((target as HTMLElement).dataset.version));
+  });
+
+  // Arrow-key navigation between tabs per the WAI-ARIA tabs pattern: focus
+  // moves to — and activates — the adjacent visible tab, wrapping at the ends.
+  const visibleTabs = Array.from(
+    root.querySelectorAll<HTMLButtonElement>(".rsu-config-tab"),
+  ).filter((tab) => !tab.hidden);
+  root.querySelector(".rsu-config-panel-tabs")?.addEventListener("keydown", (event) => {
+    const keyEvent = event as KeyboardEvent;
+    const current = visibleTabs.indexOf(document.activeElement as HTMLButtonElement);
+    if (current === -1) return;
+    let next: number;
+    switch (keyEvent.key) {
+      case "ArrowRight":
+        next = (current + 1) % visibleTabs.length;
+        break;
+      case "ArrowLeft":
+        next = (current - 1 + visibleTabs.length) % visibleTabs.length;
+        break;
+      case "Home":
+        next = 0;
+        break;
+      case "End":
+        next = visibleTabs.length - 1;
+        break;
+      default:
+        return;
+    }
+    keyEvent.preventDefault();
+    panel.selectTab(visibleTabs[next].dataset.tab || "fields");
+    visibleTabs[next].focus();
   });
 
   panel.selectTab("fields");
