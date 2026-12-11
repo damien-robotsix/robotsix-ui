@@ -108,6 +108,33 @@ vanilla_js_url("v0.1.34")
 # → "https://github.com/damien-robotsix/robotsix-ui/releases/download/v0.1.34/vanilla.js"
 ```
 
+`fetch_assets` downloads both assets into a directory (with retry/backoff,
+version-tag validation and an empty-file guard) and can verify each against an
+expected SHA-256 digest before writing it, making the vendoring path
+tamper-evident:
+
+```python
+from hashlib import sha256
+from robotsix_ui import fetch_assets
+
+written = fetch_assets(
+    "static/", "v0.1.34",
+    expected_checksums={
+        "style.css": "<64-char hex sha256>",
+        "vanilla.js": "<64-char hex sha256>",
+    },
+)
+```
+
+Assets not present in `expected_checksums` are written without verification
+(checksum checking is opt-in). A downloaded asset can also be checked directly:
+
+```
+python -m robotsix_ui verify --file static/style.css --expected <64-char hex sha256>
+```
+
+Exit code is 0 on a match, 1 on mismatch.
+
 ## Documentation
 
 - [The shared config panel](docs/config-panel/index.md) — mounting it, the schema
