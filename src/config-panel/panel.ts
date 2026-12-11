@@ -357,7 +357,7 @@ export function mountConfigPanel(
     const keyEvent = event as KeyboardEvent;
     const current = visibleTabs.indexOf(document.activeElement as HTMLButtonElement);
     if (current === -1) return;
-    let next = -1;
+    let next: number;
     switch (keyEvent.key) {
       case "ArrowRight":
         next = (current + 1) % visibleTabs.length;

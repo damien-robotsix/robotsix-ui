@@ -269,4 +269,3 @@ describe("mountConfigPanel", () => {
     expect(fieldsTab.getAttribute("aria-selected")).toBe("true");
   });
 });
-});
