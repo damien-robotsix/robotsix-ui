@@ -1,8 +1,9 @@
+import hashlib
 import urllib.error
 
 import pytest
 
-from robotsix_ui import fetch_assets
+from robotsix_ui import fetch_assets, sha256_hex
 from robotsix_ui.__main__ import main
 
 
@@ -62,6 +63,54 @@ def test_fetch_assets_creates_nested_dest(tmp_path, monkeypatch):
 def test_fetch_assets_rejects_bad_version(tmp_path, bad):
     with pytest.raises(ValueError):
         fetch_assets(tmp_path, bad)
+
+
+def test_sha256_hex_matches_hashlib():
+    data = b"body{color:red}"
+    assert sha256_hex(data) == hashlib.sha256(data).hexdigest()
+
+
+def test_fetch_assets_verifies_matching_checksums(tmp_path, monkeypatch):
+    css = b"body{color:red}"
+    js = b"export const x = 1;"
+    monkeypatch.setattr(
+        "urllib.request.urlopen",
+        _urlopen_returning({"css": css, "js": js}),
+    )
+    fetch_assets(
+        tmp_path,
+        "v0.1.48",
+        expected_checksums={
+            "style.css": hashlib.sha256(css).hexdigest(),
+            "vanilla.js": hashlib.sha256(js).hexdigest(),
+        },
+    )
+    assert (tmp_path / "style.css").read_bytes() == css
+    assert (tmp_path / "vanilla.js").read_bytes() == js
+
+
+def test_fetch_assets_verification_is_case_insensitive(tmp_path, monkeypatch):
+    css = b"body{color:red}"
+    monkeypatch.setattr(
+        "urllib.request.urlopen",
+        _urlopen_returning({"css": css, "js": b"x"}),
+    )
+    # Mixed-case hex digest must still match.
+    expected = hashlib.sha256(css).hexdigest().upper()
+    fetch_assets(tmp_path, "v0.1.48", expected_checksums={"style.css": expected})
+
+
+def test_fetch_assets_rejects_checksum_mismatch(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        "urllib.request.urlopen",
+        _urlopen_returning({"css": b"body{color:red}", "js": b"x"}),
+    )
+    with pytest.raises(RuntimeError, match="Checksum mismatch for style.css"):
+        fetch_assets(
+            tmp_path,
+            "v0.1.48",
+            expected_checksums={"style.css": "0" * 64},
+        )
 
 
 def test_fetch_assets_rejects_empty_body(tmp_path, monkeypatch):
@@ -136,3 +185,27 @@ def test_cli_fetch_rejects_bad_version(tmp_path, monkeypatch):
     monkeypatch.setattr("urllib.request.urlopen", lambda url: _FakeResponse(b"x"))
     with pytest.raises(ValueError):
         main(["fetch", "--version", "nope", "--dest", str(tmp_path)])
+
+
+def test_cli_verify_matching(tmp_path, monkeypatch, capsys):
+    asset = tmp_path / "style.css"
+    asset.write_bytes(b"body{color:red}")
+    expected = hashlib.sha256(b"body{color:red}").hexdigest()
+
+    rc = main(["verify", "--file", str(asset), "--expected", expected])
+
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "ok" in out
+    assert expected in out
+
+
+def test_cli_verify_mismatch(tmp_path, monkeypatch, capsys):
+    asset = tmp_path / "style.css"
+    asset.write_bytes(b"body{color:red}")
+
+    rc = main(["verify", "--file", str(asset), "--expected", "0" * 64])
+
+    assert rc == 1
+    out = capsys.readouterr().out
+    assert "MISMATCH" in out

@@ -4,20 +4,22 @@ Every version tag publishes the two files a server-rendered UI needs to
 mount the shared config panel — the compiled stylesheet and the
 framework-free JS bundle — as GitHub Release assets. These helpers build
 their download URLs, and :func:`fetch_assets` downloads both to disk with
-retry/backoff, version-tag validation and an empty-file guard, so Python
-services can fetch them at build or deploy time without needing npm and
-without re-implementing a hardened downloader in every consumer.
+retry/backoff, version-tag validation, an empty-file guard and optional
+SHA-256 checksum verification, so Python services can fetch them at build
+or deploy time without needing npm and without re-implementing a hardened
+downloader in every consumer.
 """
 
 from __future__ import annotations
 
+import hashlib
 import time
 import urllib.error
 import urllib.request
 from pathlib import Path
 from re import compile as _re_compile
 
-__all__ = ["css_url", "fetch_assets", "vanilla_js_url"]
+__all__ = ["css_url", "fetch_assets", "sha256_hex", "vanilla_js_url"]
 
 _RELEASE_BASE = "https://github.com/damien-robotsix/robotsix-ui/releases/download"
 
@@ -69,6 +71,33 @@ _ASSET_BUILDERS = {
 }
 
 
+def sha256_hex(data: bytes) -> str:
+    """Return the lowercase hex SHA-256 digest of ``data``.
+
+    Args:
+        data: The bytes to digest.
+
+    Returns:
+        A 64-character lowercase hex SHA-256 digest of ``data``.
+    """
+    return hashlib.sha256(data).hexdigest()
+
+
+def _verify_sha256(name: str, data: bytes, expected: str | None) -> None:
+    """Raise :class:`RuntimeError` unless ``data`` digests to ``expected``.
+
+    Checksum verification is opt-in: when ``expected`` is ``None`` (no
+    reference checksum was supplied) this is a no-op, so existing callers of
+    :func:`fetch_assets` that do not pass ``expected_checksums`` are
+    unaffected. The comparison is case-insensitive on the hex string.
+    """
+    if expected is None:
+        return
+    actual = sha256_hex(data)
+    if actual != expected.lower():
+        raise RuntimeError(f"Checksum mismatch for {name}: expected sha256 {expected!r}, got {actual!r}")
+
+
 def _download(url: str) -> bytes:
     """Download ``url`` with retry/backoff on 5xx and an empty-file guard.
 
@@ -104,19 +133,30 @@ def _download(url: str) -> bytes:
     raise RuntimeError(f"Exhausted {_MAX_ATTEMPTS} attempts fetching {url}")
 
 
-def fetch_assets(dest_dir: str | Path, version: str) -> dict[str, Path]:
+def fetch_assets(
+    dest_dir: str | Path,
+    version: str,
+    expected_checksums: dict[str, str] | None = None,
+) -> dict[str, Path]:
     """Download the robotsix-ui release assets for ``version`` into ``dest_dir``.
 
     Fetches both ``style.css`` and ``vanilla.js`` from the GitHub Release for
     the given tag and writes them into ``dest_dir`` under their published
     names. Each download is hardened: the version tag is validated, transient
     server (5xx) errors are retried with exponential backoff, and empty
-    responses are rejected.
+    responses are rejected. When ``expected_checksums`` supplies a reference
+    SHA-256 digest for an asset, the downloaded bytes are verified against it
+    before being written — making the vendoring path tamper-evident against a
+    tampered or wrong asset served from the release.
 
     Args:
         dest_dir: Directory to write the assets into. Created (with parents)
             if it does not exist.
         version: A version tag string, e.g. ``"v0.1.48"``.
+        expected_checksums: Optional mapping of asset filename to the expected
+            lowercase (or mixed-case) hex SHA-256 digest. Only the named assets
+            are verified; any asset not present in the mapping is written
+            without checksum verification.
 
     Returns:
         A mapping of asset filename to the :class:`~pathlib.Path` written.
@@ -124,7 +164,8 @@ def fetch_assets(dest_dir: str | Path, version: str) -> dict[str, Path]:
     Raises:
         ValueError: If ``version`` is not a ``vMAJOR.MINOR.PATCH`` tag.
         urllib.error.URLError: On a download failure that outlasts retries.
-        RuntimeError: If a downloaded asset is empty.
+        RuntimeError: If a downloaded asset is empty, or if it does not match
+            its expected SHA-256 checksum.
     """
     if not _VERSION_RE.match(version):
         raise ValueError(
@@ -135,6 +176,7 @@ def fetch_assets(dest_dir: str | Path, version: str) -> dict[str, Path]:
     written: dict[str, Path] = {}
     for filename, url_builder in _ASSET_BUILDERS.items():
         data = _download(url_builder(version))
+        _verify_sha256(filename, data, (expected_checksums or {}).get(filename))
         target = dest / filename
         target.write_bytes(data)
         written[filename] = target
