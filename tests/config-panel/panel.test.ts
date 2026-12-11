@@ -198,4 +198,75 @@ describe("mountConfigPanel", () => {
     expect(client.getConfig).not.toHaveBeenCalled();
     expect((host.querySelector('[data-key="log_level"]') as HTMLSelectElement).value).toBe("debug");
   });
+
+  it("applies the WAI-ARIA tabs pattern to the initial tab strip", () => {
+    mountConfigPanel(host, { client: fakeClient() });
+    const fieldsTab = host.querySelector('.rsu-config-tab[data-tab="fields"]') as HTMLButtonElement;
+    const historyTab = host.querySelector(
+      '.rsu-config-tab[data-tab="history"]',
+    ) as HTMLButtonElement;
+    const fieldsPanel = host.querySelector(
+      '.rsu-config-tabpanel[data-tab="fields"]',
+    ) as HTMLElement;
+    const historyPanel = host.querySelector(
+      '.rsu-config-tabpanel[data-tab="history"]',
+    ) as HTMLElement;
+
+    // Selected tab is reported to AT and stays in the tab order.
+    expect(fieldsTab.getAttribute("role")).toBe("tab");
+    expect(fieldsTab.getAttribute("aria-selected")).toBe("true");
+    expect(fieldsTab.tabIndex).toBe(0);
+    expect(historyTab.getAttribute("aria-selected")).toBe("false");
+    expect(historyTab.tabIndex).toBe(-1);
+
+    // Each tabpanel carries role + a labelledby back to its tab, and each tab
+    // points at its panel via aria-controls.
+    expect(fieldsPanel.getAttribute("role")).toBe("tabpanel");
+    expect(historyPanel.getAttribute("role")).toBe("tabpanel");
+    expect(fieldsPanel.id).toBeTruthy();
+    expect(fieldsPanel.getAttribute("aria-labelledby")).toBe(fieldsTab.id);
+    expect(fieldsTab.getAttribute("aria-controls")).toBe(fieldsPanel.id);
+    expect(historyPanel.getAttribute("aria-labelledby")).toBe(historyTab.id);
+    expect(historyTab.getAttribute("aria-controls")).toBe(historyPanel.id);
+  });
+
+  it("reflects the active tab in aria-selected and the roving tabindex", () => {
+    mountConfigPanel(host, { client: fakeClient() });
+    const fieldsTab = host.querySelector('.rsu-config-tab[data-tab="fields"]') as HTMLButtonElement;
+    const historyTab = host.querySelector(
+      '.rsu-config-tab[data-tab="history"]',
+    ) as HTMLButtonElement;
+
+    historyTab.click();
+
+    expect(historyTab.getAttribute("aria-selected")).toBe("true");
+    expect(historyTab.tabIndex).toBe(0);
+    expect(fieldsTab.getAttribute("aria-selected")).toBe("false");
+    expect(fieldsTab.tabIndex).toBe(-1);
+    expect(
+      (host.querySelector('.rsu-config-tabpanel[data-tab="history"]') as HTMLElement).hidden,
+    ).toBe(false);
+    expect(
+      (host.querySelector('.rsu-config-tabpanel[data-tab="fields"]') as HTMLElement).hidden,
+    ).toBe(true);
+  });
+
+  it("moves focus between tabs with the arrow keys", () => {
+    mountConfigPanel(host, { client: fakeClient() });
+    const tablist = host.querySelector(".rsu-config-panel-tabs") as HTMLElement;
+    const fieldsTab = host.querySelector('.rsu-config-tab[data-tab="fields"]') as HTMLButtonElement;
+    const historyTab = host.querySelector(
+      '.rsu-config-tab[data-tab="history"]',
+    ) as HTMLButtonElement;
+
+    fieldsTab.focus();
+    tablist.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowRight", bubbles: true }));
+    expect(document.activeElement).toBe(historyTab);
+    expect(historyTab.getAttribute("aria-selected")).toBe("true");
+
+    tablist.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowLeft", bubbles: true }));
+    expect(document.activeElement).toBe(fieldsTab);
+    expect(fieldsTab.getAttribute("aria-selected")).toBe("true");
+  });
+});
 });
