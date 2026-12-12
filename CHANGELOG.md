@@ -1,5 +1,12 @@
 ## 0.1.49 (unreleased)
 
+## [1.1.0](https://github.com/damien-robotsix/robotsix-ui/compare/v1.0.1...v1.1.0) (2026-12-11)
+
+
+### Features
+
+* Add sha256 release-asset verification to robotsix_ui fetch_assets (20261211T134306Z-add-sha256-release-asset-verification-to-5ee3) ([#223](https://github.com/damien-robotsix/robotsix-ui/issues/223)) ([17ed36b](https://github.com/damien-robotsix/robotsix-ui/commit/17ed36beed6e099b392984cf5370769fce5bae52))
+
 ## [1.0.1](https://github.com/damien-robotsix/robotsix-ui/compare/v1.0.0...v1.0.1) (2026-11-01)
 
 
