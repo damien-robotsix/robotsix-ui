@@ -492,3 +492,23 @@
     padding: var(--rsu-space-sm) var(--rsu-space-md);
   }
 }
+
+/* ── Skip link ───────────────────────────────────────────────── */
+
+/*
+ * The skip link is hidden by the `.sr-only` utility until a keyboard user
+ * tabs to it; the higher-specificity `:focus-visible` rule reveals it inline
+ * (the global focus ring from base.css supplies the outline).
+ */
+.rsu-appshell-skip-link:focus-visible {
+  position: static;
+  width: auto;
+  height: auto;
+  margin: 0 var(--rsu-space-md);
+  padding: var(--rsu-space-xs) var(--rsu-space-md);
+  overflow: visible;
+  clip: auto;
+  white-space: normal;
+  color: var(--rsu-color-text);
+  background: var(--rsu-color-bg);
+}
