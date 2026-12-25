@@ -6,10 +6,10 @@ Usage::
 
 Downloads the ``style.css`` and ``vanilla.js`` release assets for a version
 tag into a destination directory, using the same hardened downloader
-(retry/backoff, version validation, empty-file guard, optional SHA-256
-checksum verification) as :func:`robotsix_ui.fetch_assets`. The ``verify``
-subcommand checks a downloaded release asset against an expected SHA-256
-digest.
+(retry/backoff, version validation, empty-file guard, SHA-256 verification
+against the published ``SHA256SUMS`` manifest) as
+:func:`robotsix_ui.fetch_assets`. The ``verify`` subcommand checks a
+downloaded release asset against an expected SHA-256 digest.
 """
 
 from __future__ import annotations
