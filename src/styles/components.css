@@ -507,6 +507,7 @@
   margin: 0 var(--rsu-space-md);
   padding: var(--rsu-space-xs) var(--rsu-space-md);
   overflow: visible;
+  /* stylelint-disable-next-line property-no-deprecated -- `clip` is the cross-browser screen-reader-hiding technique; this resets the `.sr-only` clip to reveal the skip link on keyboard focus */
   clip: auto;
   white-space: normal;
   color: var(--rsu-color-text);
