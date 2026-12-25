@@ -84,6 +84,60 @@ describe("mountAppShell", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
   });
 
+  it("renders a skip link as the first child of the shell", () => {
+    mountAppShell(host, {});
+
+    const root = host.querySelector(".rsu-appshell") as HTMLElement;
+    const skip = host.querySelector(".rsu-appshell-skip-link") as HTMLAnchorElement;
+
+    expect(root.firstElementChild).toBe(skip);
+    expect(skip.tagName.toLowerCase()).toBe("a");
+    expect(skip.getAttribute("href")).toBe("#main");
+    expect(skip.textContent).toBe("Skip to main content");
+    expect(skip.classList.contains("rsu-appshell-skip-link")).toBe(true);
+    expect(skip.classList.contains("sr-only")).toBe(true);
+  });
+
+  it("moves focus to the first nav link when the toggle opens the nav", () => {
+    mountAppShell(host, { navItems: [{ label: "Files", href: "/files" }] });
+    const toggle = host.querySelector(".rsu-appshell-toggle") as HTMLButtonElement;
+
+    toggle.click();
+    expect(host.querySelector(".rsu-appshell")?.classList.contains("rsu-appshell--open")).toBe(
+      true,
+    );
+    expect(document.activeElement).toBe(host.querySelector(".rsu-appshell-link"));
+  });
+
+  it("closes the nav on Escape and returns focus to the toggle", () => {
+    mountAppShell(host, { navItems: [{ label: "Files", href: "/files" }] });
+    const root = host.querySelector(".rsu-appshell") as HTMLElement;
+    const toggle = host.querySelector(".rsu-appshell-toggle") as HTMLButtonElement;
+
+    toggle.click();
+    const firstLink = host.querySelector(".rsu-appshell-link") as HTMLElement;
+    expect(document.activeElement).toBe(firstLink);
+
+    firstLink.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+    expect(root.classList.contains("rsu-appshell--open")).toBe(false);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(toggle);
+  });
+
+  it("treats Escape while the nav is closed as a no-op", () => {
+    mountAppShell(host, { navItems: [{ label: "Files", href: "/files" }] });
+    const root = host.querySelector(".rsu-appshell") as HTMLElement;
+    const toggle = host.querySelector(".rsu-appshell-toggle") as HTMLButtonElement;
+    const firstLink = host.querySelector(".rsu-appshell-link") as HTMLElement;
+
+    firstLink.focus();
+    firstLink.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+
+    expect(root.classList.contains("rsu-appshell--open")).toBe(false);
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  });
+
   it("clears the container on destroy", () => {
     const shell = mountAppShell(host, { brand: "File Hub" });
     expect(host.querySelector(".rsu-appshell")).not.toBeNull();

@@ -12,6 +12,7 @@ import type { AppShellHandle, AppShellNavItem, AppShellOptions } from "./types.j
 
 const SHELL_HTML = `
 <header class="rsu-appshell">
+  <a class="rsu-appshell-skip-link sr-only" href="#main">Skip to main content</a>
   <span class="rsu-appshell-brand"></span>
   <button
     type="button"
@@ -68,9 +69,22 @@ export function mountAppShell(
     setSlot(rightSlot, options.rightSlot);
   }
 
+  const nav = root.querySelector(".rsu-appshell-nav") as HTMLElement;
+
   toggle.addEventListener("click", () => {
     const open = root.classList.toggle("rsu-appshell--open");
     toggle.setAttribute("aria-expanded", String(open));
+    if (open) {
+      (navList.querySelector(".rsu-appshell-link") as HTMLElement | null)?.focus();
+    }
+  });
+
+  nav.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && root.classList.contains("rsu-appshell--open")) {
+      root.classList.remove("rsu-appshell--open");
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.focus();
+    }
   });
 
   return {

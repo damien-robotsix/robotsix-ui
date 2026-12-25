@@ -96,6 +96,23 @@ On viewports narrower than `640px` the nav links collapse behind a hamburger
 button (`rsu-appshell-toggle`). Tapping it toggles the `rsu-appshell--open`
 state on the shell root, which reveals the links as a full-width dropdown.
 
+## Keyboard accessibility
+
+The shell ships with keyboard-first affordances out of the box:
+
+- **Skip link.** The first child of the shell is a visually-hidden
+  `<a class="rsu-appshell-skip-link sr-only" href="#main">Skip to main
+content</a>`. It becomes visible when focused, letting a keyboard user jump
+  straight to the page's main content. **Host contract:** the host page must
+  render its main content as `<main id="main">` (or an equivalent element with
+  `id="main"`).
+- **Esc to close.** While the collapsed mobile nav is open, pressing `Escape`
+  closes it and returns focus to the hamburger toggle. Escape is a no-op when
+  the nav is already closed.
+- **Focus management.** Opening the nav via the toggle moves focus to the
+  first nav link; closing it (by toggle or Escape) returns focus to the
+  toggle, so keyboard focus is never left stranded.
+
 ## Styling
 
 All shell styles are driven by the existing `--rsu-*` design tokens and ship
